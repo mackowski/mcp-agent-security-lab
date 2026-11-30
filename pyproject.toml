@@ -3,6 +3,7 @@ name = "mcp-agent-security-lab"
 version = "0.1.0"
 description = "Educational lab for attacking and defending an MCP-based Claude agent with NVIDIA security tooling"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.10"
 dependencies = [
     "anthropic>=0.51.0,<1",
