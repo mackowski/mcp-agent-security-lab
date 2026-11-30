@@ -108,6 +108,7 @@ Edit the file and restart. Use another profile with `CONFIG=path/to/other.yaml p
 | `servers` | MCP servers started with the app. Names must exist in `LOCAL_SERVERS` in `main.py`. `docs` is required. |
 | `tools` | Enabled local tools by function name, or `[all]`. |
 | `lab.enabled` | Security lab attack surface: canary and poisoned documents, the `fs` server, the `send_email` / `http_post` sinks. Off by default. Lab-only servers and tools fail at startup without it. Use the `configs/lab-*.yaml` profiles. |
+| `defenses.hardened_prompt` | Defense layer D1: adds a security policy and spotlighting to the system prompt. Off by default. Override per run with `DEFENSES=none\|all\|D1`. |
 
 Precedence for the config path: `CONFIG` env var, otherwise `config.yaml` next to `main.py`. For the model:
 `CLAUDE_MODEL` env var, otherwise `model` in the file.

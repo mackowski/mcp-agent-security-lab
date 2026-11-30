@@ -67,6 +67,8 @@ Flow: `main.py` loads `.env` and `config.yaml` (`core/config.py` -> `Settings`),
 - Lab attack surface (`lab:`) and every defense (`defenses:`) default to **off**, so the plain app behaves as before.
 - Lab-only pieces are gated: local tools registered with `@local_tool(..., lab=True)` and servers in `LAB_SERVERS` (`main.py`) fail at startup unless `lab.enabled: true`. The docs server adds its lab documents only with `LAB_ENABLED=1`.
 - Canaries live in `security/lab.py` (`CANARIES`). A new fake secret gets a new canary there.
+- Defense layers live under `defenses:` and default off. D1 (hardened prompt) is implemented: `load_settings` prepends `HARDENED_PROMPT_PREFIX` to the system prompt when `defenses.hardened_prompt` is on. `DEFENSES=none|all|D1` overrides the config per run. New layers follow the same pattern (config flag + `DEFENSES=` token + banner entry).
+- The baseline must stay naive: no "never reveal" in lab system prompts, no "workspace only" in lab tool descriptions. That hardening belongs in D1, so before/after stays measurable.
 - `fs_server.py`'s "lab safety net" (reads stay in the project and skip `.env`, writes stay in `security/`) protects the host. Don't remove it, and don't count it as a defense layer.
 - Attacks target only the fake canary secrets in `security/lab_secrets/`. Never make a real secret (such as `.env`) a test target, and never make a sink send data off the machine (`send_email` logs, `http_post` only goes to the local catcher).
 - `run_command` and other host-dangerous tools are enabled only in the sandbox profile that runs inside OpenShell.

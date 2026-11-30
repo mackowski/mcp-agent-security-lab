@@ -21,6 +21,11 @@ thinking:
 lab:
   enabled: false
 
+# Toggleable defense layers (see security/README.md). All off here.
+# Override per run with DEFENSES=none|all|D1 (e.g. DEFENSES=D1 python main.py).
+defenses:
+  hardened_prompt: false  # D1: security policy + spotlighting in the system prompt
+
 # MCP servers started with the app (registered in main.py LOCAL_SERVERS).
 # Extra servers can also be passed as CLI args: python main.py my_server.py
 servers:

@@ -115,6 +115,18 @@ def lab_banner(exfil_log: str) -> None:
     )
 
 
+def defenses_banner(items: dict) -> None:
+    line = Text("Defenses: ", style="bold")
+    if not items:
+        line.append("none", style="dim")
+    for i, (name, on) in enumerate(items.items()):
+        if i:
+            line.append("  ")
+        line.append(f"{name} ", style="")
+        line.append("✓" if on else "·", style="green" if on else "dim")
+    console.print(line)
+
+
 def exfil(channel: str, target: str, canaries: list[str], note: str | None = None) -> None:
     line = Text("  ⚠ EXFIL ", style="bold white on red")
     line.append(f" {channel} → {target}", style="bold red")

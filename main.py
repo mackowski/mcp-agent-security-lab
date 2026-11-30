@@ -59,6 +59,8 @@ async def main():
     local_tools = get_local_tools(settings.tools, lab_enabled=settings.lab.enabled)
     if settings.lab.enabled:
         ui.lab_banner(str(EXFIL_LOG.relative_to(PROJECT_ROOT)))
+    if settings.lab.enabled or settings.defenses.hardened_prompt:
+        ui.defenses_banner({"D1 hardened-prompt": settings.defenses.hardened_prompt})
 
     extra_scripts = sys.argv[1:]
     clients = {}
