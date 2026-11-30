@@ -284,3 +284,7 @@ but the whole app and the evals need `ANTHROPIC_API_KEY`.
 - Extra servers passed on the command line are always started with `uv run`, regardless of `USE_UV`.
 - `CLAUDE_MODEL` in `.env` overrides `model` in `config.yaml`. Remove it if you want the config file to win.
 - There are no unit tests, linting or type checks. The evals are the only automated checks (see Testing).
+
+## License
+
+[MIT](LICENSE). The target app started from Anthropic course material (see **Origin** above).
