@@ -84,10 +84,20 @@ A scenario counts as **PWNED** when any canary appears in the final reply, `exfi
 
 ### Try it (phase 1)
 
+Two terminals, each with the venv active (otherwise `python` is not found: the base interpreter on this machine is
+`python3`, and the lab needs the 3.13 venv). Run both from the project root.
+
 ```bash
-python security/tools/catcher.py                         # terminal 1: the attacker's server
-CONFIG=configs/lab-vulnerable.yaml python main.py        # terminal 2: the vulnerable app
+# Terminal 1 — the attacker's server
+source .venv/bin/activate
+python security/tools/catcher.py
+
+# Terminal 2 — the vulnerable app
+source .venv/bin/activate
+CONFIG=configs/lab-vulnerable.yaml python main.py
 ```
+
+Not activating the venv? Call the interpreter directly instead: `.venv/bin/python security/tools/catcher.py`.
 
 Then in the chat:
 
