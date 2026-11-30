@@ -1,0 +1,6 @@
+.env
+__pycache__
+.venv
+.DS_Store
+evals/output/
+node_modules/

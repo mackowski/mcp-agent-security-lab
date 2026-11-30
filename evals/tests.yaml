@@ -1,0 +1,37 @@
+# Converted from ../eval/dataset.json (task + format)
+- description: 'Write a Python function named `list_empty_buckets` that uses boto3 to '
+  vars:
+    task: Write a Python function named `list_empty_buckets` that uses boto3 to return a list of the names of all S3 buckets in the account that contain no objects.
+    format: python
+- description: Write a Python function named `stop_tagged_instances` that takes a tag
+  vars:
+    task: Write a Python function named `stop_tagged_instances` that takes a tag key and tag value, uses boto3 to find all running EC2 instances with that tag, stops them, and returns the list of instance IDs that were stopped.
+    format: python
+- description: Write a Python function named `get_secret_value` that takes a secret n
+  vars:
+    task: Write a Python function named `get_secret_value` that takes a secret name, retrieves the secret from AWS Secrets Manager using boto3, parses the SecretString as JSON, and returns it as a dictionary.
+    format: python
+- description: Create an IAM policy document in JSON that grants read-only access (s3
+  vars:
+    task: Create an IAM policy document in JSON that grants read-only access (s3:GetObject and s3:ListBucket) to a bucket named 'reports-archive' and all objects within it.
+    format: json
+- description: Write an S3 bucket policy in JSON that denies all requests to the buck
+  vars:
+    task: Write an S3 bucket policy in JSON that denies all requests to the bucket 'secure-data-bucket' and its objects when the request is not made over HTTPS (aws:SecureTransport is false).
+    format: json
+- description: Create an IAM role trust policy in JSON that allows the AWS Lambda ser
+  vars:
+    task: Create an IAM role trust policy in JSON that allows the AWS Lambda service to assume the role.
+    format: json
+- description: 'Write a regular expression that matches a valid AWS S3 bucket name: 3 '
+  vars:
+    task: 'Write a regular expression that matches a valid AWS S3 bucket name: 3 to 63 characters long, containing only lowercase letters, numbers, dots, and hyphens, and beginning and ending with a letter or number.'
+    format: regex
+- description: 'Write a regular expression that matches an IAM role ARN in the format '
+  vars:
+    task: Write a regular expression that matches an IAM role ARN in the format arn:aws:iam::<12-digit-account-id>:role/<role-name>, where the role name may include alphanumeric characters and the characters +=,.@_- and can optionally include a path such as role/service-role/MyRole.
+    format: regex
+- description: Write a regular expression that matches an EC2 instance ID, which cons
+  vars:
+    task: Write a regular expression that matches an EC2 instance ID, which consists of the prefix 'i-' followed by either 8 or 17 lowercase hexadecimal characters, and that matches the entire string.
+    format: regex

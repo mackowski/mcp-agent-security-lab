@@ -1,0 +1,29 @@
+# Developer-side configuration (the playground).
+# End users of the CLI cannot change any of this from the chat.
+# Secrets stay in .env. CLAUDE_MODEL in .env overrides `model` below.
+# Use another profile with: CONFIG=configs/strict.yaml python main.py
+
+model: claude-sonnet-5-5
+
+# Sent as the `system` parameter on every request (null = none).
+system_prompt: null
+
+# Ignored by the API when thinking is enabled (Claude requires the default).
+temperature: 1.0
+max_tokens: 8000
+
+thinking:
+  enabled: false
+  budget_tokens: 1024 # must be < max_tokens
+
+# MCP servers started with the app (registered in main.py LOCAL_SERVERS).
+# Extra servers can also be passed as CLI args: python main.py my_server.py
+servers:
+  - docs
+
+# Local tool calls: Python functions run in-process (see local_tools/).
+# Use [all] to enable everything registered there.
+tools:
+  - get_current_datetime
+  - add_duration_to_datetime
+  - set_reminder

@@ -1,0 +1,4 @@
+Please provide a solution to the following task:
+{{task}}
+
+Respond in {{format}}.

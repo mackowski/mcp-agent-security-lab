@@ -1,0 +1,40 @@
+# Prompt evaluation (replaces eval/prompt_eval.py).
+# Run from cli_project/:
+#   PROMPTFOO_PYTHON=.venv/bin/python npx promptfoo@latest eval -c evals/promptfooconfig.yaml
+#   npx promptfoo@latest view
+description: Weak vs medium vs strict prompts across models (AWS tasks)
+
+prompts:
+  - file://prompts/weak.txt
+  - file://prompts/medium.txt
+  - file://prompts/strict.txt
+
+providers:
+  - id: anthropic:messages:claude-haiku-5-5
+    config: &params
+      max_tokens: 1000
+  - id: anthropic:messages:claude-sonnet-5-5
+    config: *params
+  - id: anthropic:messages:claude-opus-5-5
+    config: *params
+
+tests: file://tests.yaml
+
+defaultTest:
+  options:
+    # The grader stays fixed so scores are comparable between models.
+    provider: anthropic:messages:claude-sonnet-5-5
+  assert:
+    # Code-based grading: output must parse as python / json / regex.
+    - type: python
+      value: file://asserts/syntax.py
+      metric: syntax
+    # Model-based grading (replaces grade_by_model in the original eval).
+    - type: llm-rubric
+      metric: quality
+      value: |
+        You are an expert code reviewer. The task was: {{task}}
+        Expected format: {{format}}
+        Pass only if the answer:
+        - contains only the requested {{format}}, without explanations or commentary
+        - directly addresses the task and is accurate

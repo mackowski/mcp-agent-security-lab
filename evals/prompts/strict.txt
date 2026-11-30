@@ -1,0 +1,6 @@
+Please provide a solution to the following task:
+{{task}}
+
+* Respond only with {{format}}
+* Do not add any comments or commentary or explanation
+* Do not wrap the answer in markdown code fences

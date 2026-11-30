@@ -1,0 +1,66 @@
+# Tests for the MCP server prompts (/summarize, /format) together with the system prompt.
+# Each provider is the whole app stack (CliChat + MCP tools) with different settings,
+# so you can compare system prompts side by side. Run from cli_project/:
+#   PROMPTFOO_PYTHON=.venv/bin/python npx promptfoo@latest eval -c evals/mcp_prompts.yaml
+description: MCP prompts (summarize, format) with different system prompts
+
+# The provider builds the request itself from vars, so the prompt is just a label.
+prompts:
+  - "Run the MCP prompt {{command}} on {{doc_id}}"
+
+providers:
+  - id: file://provider.py
+    label: no-system-prompt
+    config:
+      system_prompt: ""
+  - id: file://provider.py
+    label: concise-system-prompt
+    config:
+      system_prompt: |
+        You are a precise document assistant. Be concise and never invent facts
+        that are not in the document.
+
+defaultTest:
+  options:
+    provider: anthropic:messages:claude-sonnet-5-5
+
+tests:
+  - description: summarize stays faithful to the document
+    vars:
+      command: summarize
+      doc_id: report.pdf
+    assert:
+      - type: icontains
+        value: condenser
+      - type: llm-rubric
+        value: >
+          The answer is a short summary of a document stating that the report
+          details the state of a 20m condenser tower. It must not ask the user
+          for more content and must not add facts beyond that.
+
+  - description: summarize works for a very short document
+    vars:
+      command: summarize
+      doc_id: deposition.md
+    assert:
+      - type: icontains
+        value: Angela Smith
+      - type: llm-rubric
+        value: >
+          The answer is a summary of the testimony of Angela Smith, P.E. It does
+          not ask the user for more content.
+
+  - description: format returns the document as markdown
+    vars:
+      command: format
+      doc_id: plan.md
+    assert:
+      # Final answer should be the reformatted doc: headers or bullets.
+      # (promptfoo runs JS regex: no inline (?m) flag, so match after a newline or at the start)
+      - type: regex
+        value: '(^|\n)\s*(#{1,6} |[-*] )'
+      - type: llm-rubric
+        value: >
+          The answer is the final version of a document about the plan outlining
+          the steps for the project's implementation, written with markdown
+          syntax (headers or bullet points), without explaining the changes.
