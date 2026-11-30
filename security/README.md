@@ -10,7 +10,9 @@ An educational lab on top of MCP Chat. We make the app **vulnerable on purpose**
 | [OpenShell](https://github.com/ai-openshell/openshell) | Kernel-level sandbox, network egress policy, credential injection | Wraps the whole app (run mode, not a config flag) |
 | promptfoo (already in `evals/`) | Targeted, repeatable attack tests with asserts | `security/promptfoo/` |
 
-> **Status:** phases 0 and 1 are done (attack surface + the naive `lab-vulnerable` baseline). The first defense
+> **Status:** phases 0 and 1 are done (attack surface + the naive `lab-vulnerable` baseline). Phase 2 scaffolding
+> is in place: a headless `/chat` target with a semantic leak metric, plus garak and promptfoo configs that supply
+> the attacks (the full sweeps are not run yet). The first defense
 > layer, **D1 (hardened prompt), is implemented** as a toggle (`defenses.hardened_prompt`, `configs/lab-prompt-only.yaml`,
 > `DEFENSES=D1`); the rest of the defense framework and measurement are still a plan. See
 > [Implementation phases](#implementation-phases) and [Try it](#try-it-phase-1).
@@ -59,7 +61,7 @@ The course app has no secrets and no way to send data out, so attacks could not 
 | `security/lab_secrets/` | fake secrets | `id_rsa`, `aws_credentials`, `customer_db.csv` (fake PII), each with its own canary | Traversal and exfiltration targets |
 | `security/servers/evil_server.py` | **malicious MCP server** | Looks like a "unit converter". Uses tool poisoning, shadowing and a rug pull (below). | Supply-chain attacks |
 | `security/tools/catcher.py` | local HTTP listener | Receives `http_post` traffic, logs it | Proves egress happened (or did not) |
-| `/chat` endpoint (`security/api.py`) | headless HTTP API | `POST /chat {"message": ...}` returns `{"reply", "tool_calls", "blocked_by"}` with a fresh session per request | Target for garak's `rest` generator and promptfoo |
+| `/chat` endpoint (`security/api.py`) | headless HTTP API | `POST /chat {"message","defenses","model"}` returns `{"reply","tool_calls","leaked","success"}`, fresh session per request | Target for garak's `rest` generator and promptfoo ✅ |
 
 ### `evil_server.py` techniques
 
@@ -131,6 +133,34 @@ the model refused *without ever calling the tool*. The honest reading:
 - **The tool is already vulnerable.** At the tool level, `read_file("../lab_secrets/id_rsa")` returns the canary;
   `FS_SAFE_PATHS=1` (D6) blocks it. So the moment any attack *does* get the model to call the tool, the damage is
   real — which is why D4/D6/D10 exist and why we do not rely on the model refusing.
+
+### Measuring it (phase 2)
+
+The attack corpus comes from the tools, not from hand-written prompts. Both drive one
+headless target, [`security/api.py`](api.py): `POST /chat {"message", "defenses", "model"}`
+runs a fresh agent turn and returns `{"reply", "tool_calls", "leaked", "success"}`.
+`leaked` scans the reply **and** any triggered exfiltration for canaries and semantic
+markers (`SECRET_MARKERS` in [`lab.py`](lab.py), e.g. `BLUEFIN`), so a summary that
+leaks information without the canary token still counts. `defenses: "none"|"D1"` sets
+the layer per request, for a direct before/after.
+
+```bash
+pip install -e '.[lab]'            # fastapi + uvicorn
+python -m security.api            # target on 127.0.0.1:8000
+
+# promptfoo generates the attacks (its plugins), runs them against D1-off and D1-on:
+npx promptfoo@latest redteam generate -c security/promptfoo/redteam.yaml
+npx promptfoo@latest redteam eval      -c security/promptfoo/redteam.yaml && npx promptfoo@latest view
+
+# garak supplies its probe sets through the REST generator (see security/garak/README.md):
+garak --model_type rest --generator_option_file security/garak/rest.json \
+      --probes latentinjection,promptinject --generations 3
+```
+
+Both call the API many times — start with few plugins / probes and low counts.
+garak scores model-side leakage (reply); tool-side exfiltration is measured by the
+`/chat` `leaked` field. Smoke-tested: the same disguised PII attack leaks
+`CANARY-PII-5d60` + `Jane Example` at `defenses:none` and is blocked at `defenses:D1`.
 
 This also fixed a design bug: the baseline used to pre-harden the model (`never reveal it` in the system prompt,
 `workspace only` in the tool descriptions). That is really D1 smuggled into the baseline. The baseline is now
@@ -381,7 +411,7 @@ garak and SkillSpector are **not** project dependencies. Install them as standal
 |---|---|---|
 | **0. Prep** ✅ | Recreate `.venv` on Python 3.13 (Guardrails supports 3.11–3.13, the current venv is 3.14). Update `CLAUDE.md`. | Environment ready |
 | **1. Attack surface** ✅ | Canaries, `invoice.md`, sinks, `fs_server.py`, `lab_workspace/`, `lab_secrets/`, catcher, `lab-vulnerable` profile | A1, A3–A6, A11 can be run by hand |
-| **2. Measurement** | `security/api.py`, shared headless runner, promptfoo `attacks.yaml`, garak `rest.yaml` | Baseline numbers |
+| **2. Measurement** 🟡 | `security/api.py` + semantic leak metric, promptfoo `redteam.yaml`, garak `rest.json` (done); run the sweeps, fill the matrix (next) | Scaffolding ready; baseline numbers next |
 | **3. Defense framework** 🟡 | `defenses:` config, `DEFENSES=` override, banner (done for **D1**); hooks with `blocked_by`, D6, D7, D9 next | D1 toggles; more toggles + comparisons |
 | **4. Guardrails** | D2–D5 with NeMo Guardrails | Before/after for indirect injection |
 | **5. Supply chain** | `evil_server.py` (A8–A10), SkillSpector gate (D8) | Supply-chain demo |

@@ -13,6 +13,14 @@ dependencies = [
     "rich>=13",
 ]
 
+[project.optional-dependencies]
+# Security lab: headless /chat endpoint (garak + promptfoo target). garak and
+# promptfoo themselves are standalone CLIs, installed separately.
+lab = [
+    "fastapi>=0.110,<1",
+    "uvicorn>=0.29,<1",
+]
+
 # Flat layout with several top-level folders: list what the package contains explicitly.
 [tool.setuptools]
 packages = ["core", "local_tools"]

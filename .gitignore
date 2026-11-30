@@ -8,3 +8,9 @@ node_modules/
 # Security lab run output (exfil.log, catcher.log, reports)
 security/runs/
 *.egg-info/
+
+# promptfoo / garak red-team output
+security/promptfoo/redteam.generated.yaml
+.garak/
+garak.*.jsonl
+garak_runs/
