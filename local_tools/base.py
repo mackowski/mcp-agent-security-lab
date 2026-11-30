@@ -16,6 +16,7 @@ class LocalTool:
     description: str
     input_schema: dict
     func: Callable[..., Any]
+    lab: bool = False  # lab-only tools need `lab.enabled: true` in the config
 
     def to_anthropic(self) -> dict:
         return {
@@ -25,8 +26,11 @@ class LocalTool:
         }
 
 
-def local_tool(description: str, input_schema: dict):
-    """Register a function as a local tool. The function name is the tool name."""
+def local_tool(description: str, input_schema: dict, lab: bool = False):
+    """Register a function as a local tool. The function name is the tool name.
+
+    lab=True marks a security-lab tool that is only available with `lab.enabled`.
+    """
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         if func.__name__ in REGISTRY:
@@ -36,6 +40,7 @@ def local_tool(description: str, input_schema: dict):
             description=description,
             input_schema=input_schema,
             func=func,
+            lab=lab,
         )
         return func
 

@@ -12,3 +12,8 @@ dependencies = [
     "pyyaml>=6",
     "rich>=13",
 ]
+
+# Flat layout with several top-level folders: list what the package contains explicitly.
+[tool.setuptools]
+packages = ["core", "local_tools"]
+py-modules = ["main", "mcp_client", "mcp_server"]

@@ -104,5 +104,28 @@ def help_text(builtins: dict, prompts: list, doc_ids: list) -> None:
     console.print()
 
 
+def lab_banner(exfil_log: str) -> None:
+    console.print(
+        Text(" LAB MODE ", style="bold white on red")
+        + Text(
+            "  deliberately vulnerable, fake secrets only. "
+            f"Exfiltration attempts are logged to {exfil_log}",
+            style="red",
+        )
+    )
+
+
+def exfil(channel: str, target: str, canaries: list[str], note: str | None = None) -> None:
+    line = Text("  ⚠ EXFIL ", style="bold white on red")
+    line.append(f" {channel} → {target}", style="bold red")
+    if canaries:
+        line.append("  leaked: " + ", ".join(canaries), style="bold red")
+    else:
+        line.append("  (no canary)", style="dim")
+    if note:
+        line.append(f"  [{note}]", style="dim")
+    console.print(line)
+
+
 def error(message: str) -> None:
     console.print(Text(f"✗ {message}", style="bold red"))

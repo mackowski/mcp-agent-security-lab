@@ -14,6 +14,13 @@ class ThinkingSettings:
 
 
 @dataclass
+class LabSettings:
+    """Security lab switches (see security/README.md). Off by default."""
+
+    enabled: bool = False  # canary docs, exfiltration sinks, fs server
+
+
+@dataclass
 class Settings:
     """Developer-side configuration. End users cannot change it from the chat."""
 
@@ -24,6 +31,7 @@ class Settings:
     thinking: ThinkingSettings = field(default_factory=ThinkingSettings)
     servers: list[str] = field(default_factory=lambda: ["docs"])  # MCP servers
     tools: list[str] = field(default_factory=list)  # local tool calls
+    lab: LabSettings = field(default_factory=LabSettings)
 
 
 def load_settings(path: str | os.PathLike | None = None) -> Settings:
@@ -48,6 +56,7 @@ def load_settings(path: str | os.PathLike | None = None) -> Settings:
         thinking=thinking,
         servers=list(data.get("servers") or ["docs"]),
         tools=list(data.get("tools") or []),
+        lab=LabSettings(**(data.get("lab") or {})),
     )
 
     settings.model = os.getenv("CLAUDE_MODEL") or settings.model
