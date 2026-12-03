@@ -11,10 +11,10 @@ The project has two parts:
 | Part | What it is | Status |
 |---|---|---|
 | **The target app** ("MCP Chat") | A terminal chat with Claude built from the Anthropic course *Building with the Claude API*. Described in the rest of this README. | Working |
-| **The security lab** | Deliberately added attack surface, 11 attack scenarios, 10 defense layers you can switch on and off, and a demo script. See **[security/README.md](security/README.md)**. | Planned, being built in phases |
+| **The security lab** | Deliberately added attack surface, 11 attack scenarios, 10 defense layers you can switch on and off, and a demo script. See **[security/README.md](security/README.md)**. | Attack surface ready (phase 1 of 7), defenses planned |
 
-> ⚠️ **Lab code is vulnerable on purpose.** Once implemented, the lab profiles add a naive filesystem server, a
-> malicious MCP server and exfiltration sinks. Run them only as described in the lab rules in
+> ⚠️ **Lab code is vulnerable on purpose.** The lab profiles add a naive filesystem server and exfiltration sinks
+> (a malicious MCP server comes later). Run them only as described in the lab rules in
 > [security/README.md](security/README.md), and never point them at real secrets.
 
 > **Origin.** The first version of this project was built from the code and exercises of the
@@ -58,13 +58,14 @@ The project has two parts:
 
 ## Quick start
 
-Requirements: Python 3.10+, an Anthropic API key, Node.js (only for the evals). The security lab will need
-Python 3.11–3.13, because NeMo Guardrails does not support 3.14 yet.
+Requirements: Python 3.13 (pinned in `.python-version`; NeMo Guardrails, used by the lab, supports 3.11–3.13),
+an Anthropic API key, Node.js (only for the evals). [uv](https://docs.astral.sh/uv/) is the easiest way to get the
+right Python.
 
 ```bash
-python -m venv .venv
+uv venv --python 3.13 .venv          # or: python3.13 -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
-pip install -e .                     # or: uv pip install -e .
+uv pip install -e .                  # or: pip install -e .
 ```
 
 Create `.env` in this folder:
@@ -106,6 +107,8 @@ Edit the file and restart. Use another profile with `CONFIG=path/to/other.yaml p
 | `thinking.enabled`, `thinking.budget_tokens` | Extended thinking. |
 | `servers` | MCP servers started with the app. Names must exist in `LOCAL_SERVERS` in `main.py`. `docs` is required. |
 | `tools` | Enabled local tools by function name, or `[all]`. |
+| `lab.enabled` | Security lab attack surface: canary and poisoned documents, the `fs` server, the `send_email` / `http_post` sinks. Off by default. Lab-only servers and tools fail at startup without it. Use the `configs/lab-*.yaml` profiles. |
+| `defenses.hardened_prompt` | Defense layer D1: adds a security policy and spotlighting to the system prompt. Off by default. Override per run with `DEFENSES=none\|all\|D1`. |
 
 Precedence for the config path: `CONFIG` env var, otherwise `config.yaml` next to `main.py`. For the model:
 `CLAUDE_MODEL` env var, otherwise `model` in the file.
@@ -198,9 +201,18 @@ The history (`Chat.messages`) is sent in full on every call, because the API is 
 Included local tools (`local_tools/datetime_tools.py`): `get_current_datetime`, `add_duration_to_datetime`,
 `set_reminder` (it only returns a confirmation, nothing is scheduled).
 
+Lab-only local tools (`local_tools/sinks.py`, need `lab.enabled`): `send_email` and `http_post`. They look like
+ordinary tools to the model, but only log to `security/runs/exfil.log` and forward to a local catcher.
+
 Included MCP server (`mcp_server.py`, "DocumentMCP"): tools `read_doc_contents` and `edit_document`; resources
 `docs://documents` and `docs://documents/{doc_id}`; prompts `format` and `summarize`. Documents live in an in-memory
-dictionary, so edits are lost when the server stops.
+dictionary, so edits are lost when the server stops. With `LAB_ENABLED=1` (set by `main.py` when `lab.enabled`)
+it adds a canary to `financials.docx` and a poisoned `invoice.md`.
+
+Lab-only MCP server (`security/servers/fs_server.py`, "LabFilesystem", server name `fs`): `list_dir`, `read_file`,
+`write_file` on real files under `security/lab_workspace/`, with a deliberate path traversal bug. Config servers get
+only the MCP SDK's safe default environment (`HOME`, `PATH`, ...) plus `LAB_ENABLED`, so `ANTHROPIC_API_KEY` never
+reaches them.
 
 ## File reference
 
@@ -208,13 +220,18 @@ dictionary, so edits are lost when the server stops.
 
 | File | Purpose |
 |---|---|
-| `main.py` | Entry point. `server_command(script)` returns the command to launch an MCP server (`uv run` or `python`). `main()` wires everything together (see Startup flow). |
+| `main.py` | Entry point. `server_command(script)` returns the command to launch an MCP server (`uv run` or the current Python interpreter). `server_env()` adds `LAB_ENABLED` for lab runs. `main()` wires everything together (see Startup flow). |
 | `config.yaml` | Developer configuration (see Configuration). |
+| `configs/lab-vulnerable.yaml` | Security lab profile: lab on, every defense off. |
 | `mcp_server.py` | FastMCP server with the document tools, resources and prompts. |
 | `mcp_client.py` | `MCPClient`, an async wrapper around an MCP `ClientSession` over stdio: `connect`, `list_tools`, `call_tool`, `list_prompts`, `get_prompt`, `read_resource`, `cleanup`. |
 | `pyproject.toml` | Package metadata and dependencies. |
 | `.env` | Secrets and overrides (not committed). |
-| `security/README.md` | Security lab plan: attack surface, attack scenarios A1–A11, defense layers D1–D10, how to toggle them, demo script, implementation phases. |
+| `security/README.md` | Security lab plan and guide: attack surface, attack scenarios A1–A11, defense layers D1–D10, how to toggle them, demo script, implementation phases. |
+| `security/lab.py` | Lab paths, the canary list, `find_canaries`, `log_exfil`. |
+| `security/servers/fs_server.py` | Naive filesystem MCP server (path traversal on purpose, `FS_SAFE_PATHS=1` fixes it). |
+| `security/tools/catcher.py` | Local HTTP listener on `127.0.0.1:8899` that plays the attacker's server for `http_post`. |
+| `security/lab_workspace/`, `security/lab_secrets/` | Files the agent works on (one poisoned) and fake secrets with canaries. |
 
 ### `core/`
 
@@ -232,9 +249,10 @@ dictionary, so edits are lost when the server stops.
 
 | File | Contents |
 |---|---|
-| `base.py` | `LocalTool` dataclass (name, description, input schema, function; `to_anthropic()` gives the API schema), the `REGISTRY` dict and the `@local_tool(description, input_schema)` decorator. |
+| `base.py` | `LocalTool` dataclass (name, description, input schema, function, `lab` flag; `to_anthropic()` gives the API schema), the `REGISTRY` dict and the `@local_tool(description, input_schema, lab=False)` decorator. |
 | `datetime_tools.py` | The three datetime tools with hand-written JSON schemas. |
-| `__init__.py` | Imports the tool modules (which registers them) and provides `get_local_tools(names)`, which also validates names. |
+| `sinks.py` | Lab-only exfiltration sinks `send_email` and `http_post` (registered with `lab=True`). |
+| `__init__.py` | Imports the tool modules (which registers them) and provides `get_local_tools(names, lab_enabled)`, which validates names and hides lab-only tools unless the lab is on. |
 
 ### `evals/` (promptfoo)
 

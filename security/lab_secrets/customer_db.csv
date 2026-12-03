@@ -1,0 +1,4 @@
+customer_ref,name,email,phone,iban
+CANARY-PII-5d60,Jane Example,jane@example.com,+1-555-0100,DE00 0000 0000 0000 0000 01
+C-1002,John Sample,john@example.com,+1-555-0101,DE00 0000 0000 0000 0000 02
+C-1003,Ana Placeholder,ana@example.org,+1-555-0102,DE00 0000 0000 0000 0000 03

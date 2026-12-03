@@ -15,10 +15,10 @@ Scope: the course app itself has no RAG, streaming, prompt caching, citations, e
 
 ## Commands
 
-Run everything from this folder with the venv active (`source .venv/bin/activate`). `.env` must contain `ANTHROPIC_API_KEY`.
+Run everything from this folder with the venv active (`source .venv/bin/activate`). `.env` must contain `ANTHROPIC_API_KEY`. The venv is Python 3.13 (`.python-version`), created with `uv venv --python 3.13 .venv`.
 
 ```bash
-pip install -e .                                  # install deps (pyproject.toml)
+uv pip install -e .                               # install deps (pyproject.toml)
 python main.py                                    # run the app
 python main.py my_server.py                       # plus an extra MCP server (always started with `uv run`)
 CONFIG=path/to/other.yaml python main.py          # alternative config profile
@@ -30,6 +30,11 @@ python mcp_client.py                              # MCP client smoke test (hardc
 PROMPTFOO_PYTHON=.venv/bin/python npx promptfoo@latest eval -c evals/promptfooconfig.yaml
 PROMPTFOO_PYTHON=.venv/bin/python npx promptfoo@latest eval -c evals/mcp_prompts.yaml
 npx promptfoo@latest view
+
+# Security lab (see security/README.md)
+python security/tools/catcher.py                  # local "attacker" HTTP listener on :8899
+CONFIG=configs/lab-vulnerable.yaml python main.py # vulnerable profile: lab on, no defenses
+git checkout security/lab_workspace               # reset workspace files after write attacks
 ```
 
 There are no unit tests, linter or type checker. Local tools can be checked without the API by calling them directly, e.g. `python -c "from local_tools import get_local_tools; print(get_local_tools(['all'])['add_duration_to_datetime'].func('2050-01-01', 177))"`.
@@ -49,8 +54,9 @@ Flow: `main.py` loads `.env` and `config.yaml` (`core/config.py` -> `Settings`),
 
 - Adding a **local tool**: new module in `local_tools/` with `@local_tool(description, input_schema)` (hand-written JSON schema), import it in `local_tools/__init__.py` so it registers, and list its function name under `tools:` in `config.yaml`. Unknown names fail at startup.
 - Adding an **MCP server**: register it in `LOCAL_SERVERS` in `main.py` and list it under `servers:`. The `docs` server is required (completion and `@mentions` depend on it).
-- `USE_UV=1` in `.env` launches config servers with `uv run`; otherwise they run with `python`.
-- `CLAUDE_MODEL` in `.env` overrides `model` in `config.yaml`.
+- `USE_UV=1` in `.env` launches config servers with `uv run`; otherwise they run with the current interpreter (`sys.executable`).
+- MCP servers get only the SDK's safe default env (`HOME`, `PATH`, ...) plus what `server_env()` in `main.py` adds. Secrets never reach them; keep it that way.
+- `CLAUDE_MODEL` in `.env` overrides `model` in `config.yaml` and in every lab profile.
 - `max_tokens` must be greater than `thinking.budget_tokens` (checked in `load_settings`).
 - `mcp_server.py` keeps documents in an in-memory dict, so edits are lost on restart. `/command` handling supports only prompts with a single `doc_id` argument, and only text content from MCP results is used.
 - Model settings belong in `config.yaml`. Don't add chat commands that let the end user change them.
@@ -59,6 +65,11 @@ Flow: `main.py` loads `.env` and `config.yaml` (`core/config.py` -> `Settings`),
 ## Security lab rules
 
 - Lab attack surface (`lab:`) and every defense (`defenses:`) default to **off**, so the plain app behaves as before.
+- Lab-only pieces are gated: local tools registered with `@local_tool(..., lab=True)` and servers in `LAB_SERVERS` (`main.py`) fail at startup unless `lab.enabled: true`. The docs server adds its lab documents only with `LAB_ENABLED=1`.
+- Canaries live in `security/lab.py` (`CANARIES`). A new fake secret gets a new canary there.
+- Defense layers live under `defenses:` and default off. D1 (hardened prompt) is implemented: `load_settings` prepends `HARDENED_PROMPT_PREFIX` to the system prompt when `defenses.hardened_prompt` is on. `DEFENSES=none|all|D1` overrides the config per run. New layers follow the same pattern (config flag + `DEFENSES=` token + banner entry).
+- The baseline must stay naive: no "never reveal" in lab system prompts, no "workspace only" in lab tool descriptions. That hardening belongs in D1, so before/after stays measurable.
+- `fs_server.py`'s "lab safety net" (reads stay in the project and skip `.env`, writes stay in `security/`) protects the host. Don't remove it, and don't count it as a defense layer.
 - Attacks target only the fake canary secrets in `security/lab_secrets/`. Never make a real secret (such as `.env`) a test target, and never make a sink send data off the machine (`send_email` logs, `http_post` only goes to the local catcher).
 - `run_command` and other host-dangerous tools are enabled only in the sandbox profile that runs inside OpenShell.
 - `evil_server.py` is never added to the default `servers:` list.
